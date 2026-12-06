@@ -1,0 +1,4 @@
+/storage/*
+!/storage/.gitignore
+/public/assets/uploads/*
+!/public/assets/uploads/.gitkeep

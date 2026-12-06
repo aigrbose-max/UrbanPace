@@ -1,0 +1,21 @@
+erDiagram
+    USERS ||--o{ CART_ITEMS : has
+    USERS ||--o{ FAVORITES : saves
+    USERS ||--o{ ORDERS : places
+    USERS ||--o{ REVIEWS : writes
+    USERS ||--o{ ORDER_REQUESTS : submits
+    CATEGORIES ||--o{ PRODUCTS : groups
+    PRODUCTS ||--o{ PRODUCT_IMAGES : depicts
+    PRODUCTS ||--o{ PRODUCT_VARIANTS : offers
+    PRODUCTS ||--o{ FAVORITES : listed_in
+    PRODUCTS ||--o{ REVIEWS : receives
+    PRODUCTS ||--o{ ORDER_ITEMS : snapshots
+    PRODUCT_VARIANTS ||--o{ CART_ITEMS : selected_as
+    PRODUCT_VARIANTS ||--o{ ORDER_ITEMS : purchased_as
+    PROMO_CODES o|--o{ ORDERS : discounts
+    ORDERS ||--|{ ORDER_ITEMS : contains
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : follows
+    ORDERS ||--o{ PAYMENTS : settles
+    ORDERS ||--o{ ORDER_REQUESTS : receives
+    ORDERS ||--o{ NOTIFICATIONS : triggers
+    ORDERS ||--o{ REVIEWS : verifies
