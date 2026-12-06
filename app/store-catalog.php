@@ -83,7 +83,7 @@ function shop_sale_products(array $featuredIds): array
     return array_slice($otherOffers + $offers, 0, $limit);
 }
 
-function shop_grid(array $products, string $class = '', array $selection = [], bool $showDiscount = false): void
+function shop_grid(array $products, string $class = '', array $selection = [], bool $showDiscount = false, string $heading = 'h2'): void
 {
     $favorites = commerce_favorite_ids();
     $inStock = [];
@@ -111,7 +111,7 @@ function shop_grid(array $products, string $class = '', array $selection = [], b
                     <?php if ($discount): ?><span class="card-discount"><span aria-hidden="true">−<?= e($discount) ?>%</span><span class="sr-only">Скидка <?= e($discount) ?>%</span></span><?php endif; ?>
                     <?php shop_heart((int) $product['id'], $liked); ?>
                 </div>
-                <a class="card-title" href="<?= e($url) ?>"><?= e($product['name']) ?></a>
+                <<?= $heading ?> class="card-title"><a href="<?= e($url) ?>"><?= e($product['name']) ?></a></<?= $heading ?>>
                 <p class="card-meta"><?= e(shop_product_context($product)) ?></p>
                 <div>
                     <p class="price"><?= e(money($product['price'])) ?> <?php if ($product['old_price'] && $product['old_price'] > $product['price']): ?><del><?= e(money($product['old_price'])) ?></del><?php endif; ?></p>
@@ -152,11 +152,15 @@ function shop_size(mixed $value): string
     return str_replace('.', ',', preg_replace('/\.0$/', '', (string) $value));
 }
 
-function shop_catalog(): void
+function shop_catalog(): array
 {
     $filter = [];
     foreach (['audience', 'category', 'type', 'q', 'brand', 'size', 'color', 'min', 'max', 'sort', 'style', 'season'] as $key) {
         $filter[$key] = mb_substr(shop_param($key), 0, 100);
+    }
+    foreach (['min', 'max'] as $key) {
+        $price = filter_var($filter[$key], FILTER_VALIDATE_FLOAT);
+        $filter[$key] = $price !== false && $price >= 0 ? (string) $price : '';
     }
     $sale = shop_param('sale') === '1';
     $filter['sale'] = $sale ? '1' : '';
@@ -244,8 +248,8 @@ function shop_catalog(): void
                     <label class="field">Сезон<select name="season"><?php shop_options(['' => 'Любой сезон'] + SHOP_SEASONS, $filter['season']); ?></select></label>
                     <label class="field">Скидки<select name="sale"><?php shop_options(['' => 'Все модели', '1' => 'Только со скидкой'], $filter['sale']); ?></select></label>
                     <fieldset class="price-range"><legend>Цена, ₽</legend>
-                        <input type="number" name="min" min="0" maxlength="8" placeholder="От" aria-label="Цена от" value="<?= e($filter['min']) ?>">
-                        <input type="number" name="max" min="0" maxlength="8" placeholder="До" aria-label="Цена до" value="<?= e($filter['max']) ?>">
+                        <input type="number" name="min" min="0" step="any" placeholder="От" aria-label="Цена от" value="<?= e($filter['min']) ?>">
+                        <input type="number" name="max" min="0" step="any" placeholder="До" aria-label="Цена до" value="<?= e($filter['max']) ?>">
                     </fieldset>
                     <label class="field">Сортировать<select name="sort"><?php shop_options(['' => 'По умолчанию', 'new' => 'Сначала новые', 'price_up' => 'По возрастанию цены', 'price_down' => 'По убыванию цены'], $filter['sort']); ?></select></label>
                     <button class="btn btn-dark">Показать</button>
@@ -254,7 +258,7 @@ function shop_catalog(): void
             </details>
             <div>
                 <div class="catalog-meta"><span><?= e($total) ?> <?= e(shop_model_word($total)) ?></span></div>
-                <?php if ($chips): ?><div class="filter-chips" aria-label="Применённые фильтры">
+                <?php if ($chips): ?><div class="filter-chips" role="group" aria-label="Применённые фильтры">
                     <?php foreach ($chips as $key => $label): ?>
                         <a href="<?= e(shop_link('catalog', array_diff_key($queryParams, [$key => true]))) ?>" aria-label="<?= e('Снять фильтр ' . $label) ?>"><?= e($label) ?> <?= shop_icon('close') ?></a>
                     <?php endforeach; ?>
@@ -268,6 +272,7 @@ function shop_catalog(): void
         </div>
     </section>
     <?php
+    return ['params' => !$queryParams && $current > 1 ? ['p' => $current] : []];
 }
 
 function shop_model_word(int $count): string
@@ -291,7 +296,7 @@ function shop_favorites(): void
     <?php
 }
 
-function shop_product(string $slug): void
+function shop_product(string $slug): array
 {
     $product = shop_rows('SELECT p.*, c.name AS category, c.audience FROM products p JOIN categories c ON c.id=p.category_id WHERE p.slug=? AND p.active=1 AND c.active=1', [$slug])[0] ?? null;
     if (!$product) {
@@ -331,7 +336,7 @@ function shop_product(string $slug): void
         <div class="product-layout">
             <div class="product-gallery">
                 <img data-gallery-main class="product-main-img" src="<?= e(shop_photo($images[0]['path'] ?? null)) ?>" alt="<?= e(($images[0]['alt'] ?? '') ?: $product['name']) ?>" width="620" height="620">
-                <?php if (count($images) > 1): ?><div class="gallery-strip" aria-label="Фотографии товара"><?php foreach ($images as $index => $item): ?>
+                <?php if (count($images) > 1): ?><div class="gallery-strip" role="group" aria-label="Фотографии товара"><?php foreach ($images as $index => $item): ?>
                     <button type="button" data-gallery-image="<?= e(shop_photo($item['path'])) ?>" data-gallery-alt="<?= e($item['alt'] ?: $product['name']) ?>" aria-label="Фото <?= $index + 1 ?>" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>"><img src="<?= e(shop_photo($item['path'])) ?>" alt="" width="72" height="72"></button>
                 <?php endforeach; ?></div><?php endif; ?>
             </div>
@@ -388,9 +393,16 @@ function shop_product(string $slug): void
             <h2>Отзывы</h2>
             <?php if (!$reviews): ?><p class="muted">Отзывов пока нет. После получения заказа вы сможете поделиться впечатлением в личном кабинете.</p><?php endif; ?>
             <?php foreach ($reviews as $review): ?>
-                <article class="review"><div><strong><?= e($review['name']) ?></strong> <span class="review-stars" aria-label="Оценка <?= e($review['rating']) ?> из 5"><?= str_repeat('★', (int) $review['rating']) . str_repeat('☆', 5 - (int) $review['rating']) ?></span></div><p><?= nl2br(e($review['body'])) ?></p></article>
+                <article class="review"><div><h3 class="review-author"><?= e($review['name']) ?></h3> <span class="review-stars" role="img" aria-label="Оценка <?= e($review['rating']) ?> из 5"><?= str_repeat('★', (int) $review['rating']) . str_repeat('☆', 5 - (int) $review['rating']) ?></span></div><p><?= nl2br(e($review['body'])) ?></p></article>
             <?php endforeach; ?>
         </section>
     </section>
     <?php
+    $description = trim(preg_replace('/\s+/u', ' ', strip_tags($product['description'])));
+    return [
+        'title' => $product['name'],
+        'description' => mb_strimwidth($product['name'] . '. ' . ($description ?: shop_product_context($product)), 0, 160, '…'),
+        'params' => ['slug' => $product['slug']],
+        'image' => isset($images[0]) ? shop_photo($images[0]['path']) : shop_asset('img/campaign.webp'),
+    ];
 }

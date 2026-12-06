@@ -1,0 +1,19 @@
+RewriteEngine On
+
+# Keep the front controller and its query string at the domain root.
+RewriteRule ^(?:index\.php)?$ public/index.php [L]
+RewriteRule ^sitemap\.xml$ public/index.php [L]
+RewriteRule ^robots\.txt$ public/robots.txt [L]
+
+# Publish static files under /assets, then stop after the internal rewrite.
+RewriteRule ^assets/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|svg|webp|png|jpe?g))$ public/assets/$1 [NC,L]
+RewriteRule ^public/index\.php$ - [L]
+RewriteRule ^public/robots\.txt$ - [L]
+RewriteRule ^public/assets/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:css|js|svg|webp|png|jpe?g)$ - [NC,L]
+
+# Preserve HTTP-01 certificate validation.
+RewriteRule ^\.well-known/acme-challenge/[A-Za-z0-9_-]+$ - [L]
+
+# Do not serve private directories, SQL snapshots, or local configuration.
+ErrorDocument 403 default
+RewriteRule ^ - [F,L]

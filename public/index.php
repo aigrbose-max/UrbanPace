@@ -14,6 +14,10 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self'; style-src '
 $page = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home';
 $contentLevel = ob_get_level();
 try {
+    if (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === app_url('/sitemap.xml')) {
+        shop_sitemap();
+        return;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         require_csrf();
         $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
@@ -63,7 +67,7 @@ try {
     }
 
     ob_start();
-    match ($page) {
+    $details = match ($page) {
         'home' => shop_home(),
         'catalog' => shop_catalog(),
         'product' => shop_product(shop_param('slug')),
@@ -77,7 +81,7 @@ try {
         'delivery' => shop_delivery(),
     };
     $body = ob_get_clean();
-    shop_shell($page, $titles[$page], $body, $account);
+    shop_shell($page, $titles[$page], $body, $account, $details);
 } catch (Throwable $error) {
     while (ob_get_level() > $contentLevel) {
         ob_end_clean();

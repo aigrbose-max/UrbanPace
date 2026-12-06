@@ -169,7 +169,7 @@ if (Test-Port $Port) { throw "Web port $Port is already in use. Choose another -
 Write-Host "UrbanPace is starting at http://127.0.0.1:$Port/"
 Write-Host 'Press Ctrl+C to stop the local storefront.'
 try {
-    & $Php @phpOptions -d 'display_errors=0' -d 'log_errors=1' -d 'upload_max_filesize=4M' -d 'post_max_size=26M' -S "127.0.0.1:$Port" -t $public
+    & $Php @phpOptions -d 'display_errors=0' -d 'log_errors=1' -d 'upload_max_filesize=4M' -d 'post_max_size=26M' -S "127.0.0.1:$Port" -t $public (Join-Path $PSScriptRoot 'local-router.php')
 } finally {
     if ($mysqlProcess -and !$mysqlProcess.HasExited) {
         & $mysqladmin "--defaults-file=$rootClient" shutdown

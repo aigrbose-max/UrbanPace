@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^sitemap\.xml$ index.php [L]

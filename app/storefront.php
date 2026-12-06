@@ -5,6 +5,12 @@ require __DIR__ . '/store-catalog.php';
 require __DIR__ . '/store-orders.php';
 
 const SHOP_AUDIENCE = ['women' => 'Женщинам', 'men' => 'Мужчинам', 'kids' => 'Детям'];
+const SHOP_PUBLIC_ORIGIN = 'https://urbanpace.infinityfree.me';
+const SHOP_PAGE_DESCRIPTIONS = [
+    'home' => 'Интернет-магазин UrbanPace с мужской, женской и детской обувью. Новинки, городские подборки и модели со скидками.',
+    'catalog' => 'Каталог обуви UrbanPace. Подберите кроссовки, кеды, ботинки или классическую обувь по размеру, бренду, сезону и цене.',
+    'delivery' => 'Условия доставки, партнёрского самовывоза и возврата обуви, заказанной в магазине UrbanPace.',
+];
 
 function shop_param(string $name): string
 {
@@ -52,7 +58,23 @@ function shop_fields(string $action, array $fields = []): void
     }
 }
 
-function shop_shell(string $page, string $title, string $body, ?array $user): void
+function shop_sitemap(): void
+{
+    $models = shop_rows('SELECT p.slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.active=1 AND c.active=1 ORDER BY p.id');
+    header('Content-Type: application/xml; charset=utf-8');
+    echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+        "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+    foreach (array_keys(SHOP_PAGE_DESCRIPTIONS) as $page) {
+        echo '  <url><loc>', SHOP_PUBLIC_ORIGIN, shop_link($page), "</loc></url>\n";
+    }
+    foreach ($models as $model) {
+        $url = SHOP_PUBLIC_ORIGIN . shop_link('product', ['slug' => $model['slug']]);
+        echo '  <url><loc>', htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8'), "</loc></url>\n";
+    }
+    echo "</urlset>\n";
+}
+
+function shop_shell(string $page, string $title, string $body, ?array $user, ?array $details = null): void
 {
     $favoriteIds = $page === 'error' ? [] : commerce_favorite_ids();
     $favoriteCount = $favoriteIds ? shop_products(['ids' => $favoriteIds], count: true) : 0;
@@ -61,14 +83,30 @@ function shop_shell(string $page, string $title, string $body, ?array $user): vo
     $salePage = $page === 'catalog' && shop_param('sale') === '1';
     $assetDirectory = __DIR__ . '/../public/assets/';
     $loggedInPage = $user && $user['role'] !== 'buyer' ? 'staff' : ($user ? 'account' : 'login');
+    $documentTitle = ($details['title'] ?? $title) . ' — UrbanPace';
+    $description = $details['description'] ?? SHOP_PAGE_DESCRIPTIONS[$page] ?? null;
+    $canonical = SHOP_PUBLIC_ORIGIN . shop_link($page, $details['params'] ?? []);
+    $previewImage = SHOP_PUBLIC_ORIGIN . ($details['image'] ?? shop_asset('img/campaign.webp'));
     ?>
 <!doctype html>
-<html lang="ru">
+<html lang="ru" prefix="og: https://ogp.me/ns#">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="UrbanPace — мужская, женская и детская обувь для города.">
-    <title><?= e($title) ?> — UrbanPace</title>
+    <title><?= e($documentTitle) ?></title>
+    <?php if ($description !== null): ?>
+    <meta name="description" content="<?= e($description) ?>">
+    <link rel="canonical" href="<?= e($canonical) ?>">
+    <meta property="og:title" content="<?= e($documentTitle) ?>">
+    <meta property="og:description" content="<?= e($description) ?>">
+    <meta property="og:type" content="<?= $page === 'product' ? 'product' : 'website' ?>">
+    <meta property="og:url" content="<?= e($canonical) ?>">
+    <meta property="og:image" content="<?= e($previewImage) ?>">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:site_name" content="UrbanPace">
+    <?php else: ?>
+    <meta name="robots" content="noindex">
+    <?php endif; ?>
     <link rel="icon" href="<?= e(shop_asset('img/icon.svg')) ?>" type="image/svg+xml">
     <link rel="stylesheet" href="<?= e(shop_asset('shop.css') . '?v=' . filemtime($assetDirectory . 'shop.css')) ?>">
     <?php if ($page === 'staff'): ?><link rel="stylesheet" href="<?= e(shop_asset('staff.css')) ?>"><?php endif; ?>
@@ -193,13 +231,14 @@ function shop_home(): void
         'Dr. Martens', 'Red Wing', 'Repetto', 'G.H.BASS', 'Merrell'], array_column($brands, 'brand'));
     ?>
     <div class="container home">
+        <h1 class="sr-only">Интернет-магазин обуви UrbanPace</h1>
         <section class="home-carousel" aria-label="Подборки UrbanPace" data-carousel>
             <div class="hero">
                 <div class="hero-copy">
                     <?php foreach ($slides as $index => [$lineOne, $lineTwo, $description]): ?>
                         <div class="hero-message" data-slide-copy <?= $index ? 'hidden' : 'data-slide-current' ?>>
-                            <h1 class="hero-title"><?= e($lineOne) ?> <br><?= e($lineTwo) ?><span>.</span></h1>
-                            <p><?= e($description) ?></p>
+                            <p class="hero-title"><?= e($lineOne) ?> <br><?= e($lineTwo) ?><span>.</span></p>
+                            <p class="hero-description"><?= e($description) ?></p>
                         </div>
                     <?php endforeach; ?>
                     <a class="btn btn-white" href="<?= e(shop_link('catalog')) ?>">Смотреть каталог <?= shop_icon('arrow') ?></a>
@@ -231,7 +270,7 @@ function shop_home(): void
                 <h2>Новые модели</h2>
                 <a class="text-link" href="<?= e(shop_link('catalog', ['sort' => 'new'])) ?>">Все новинки <?= shop_icon('arrow') ?></a>
             </div>
-            <?php shop_grid($products, 'home-grid'); ?>
+            <?php shop_grid($products, 'home-grid', heading: 'h3'); ?>
         </section>
         <?php if ($discounts): ?>
         <section class="home-selection sale-selection" aria-labelledby="sale-title">
@@ -239,7 +278,7 @@ function shop_home(): void
                 <h2 id="sale-title">Акции</h2>
                 <a class="btn btn-white" href="<?= e(shop_link('catalog', ['sale' => '1'])) ?>">Все акции <?= shop_icon('arrow') ?></a>
             </div>
-            <?php shop_grid($discounts, 'home-grid', showDiscount: true); ?>
+            <?php shop_grid($discounts, 'home-grid', showDiscount: true, heading: 'h3'); ?>
         </section>
         <?php endif; ?>
         <?php if ($classics): ?>
@@ -248,7 +287,7 @@ function shop_home(): void
                 <h2>Классика <br>и&nbsp;ботинки</h2>
                 <p>Дерби, балетки, лоферы и кожаные ботинки.</p>
             </div>
-            <?php shop_grid($classics, 'home-grid'); ?>
+            <?php shop_grid($classics, 'home-grid', heading: 'h3'); ?>
         </section>
         <?php endif; ?>
         <?php if ($featuredBrands): ?>
